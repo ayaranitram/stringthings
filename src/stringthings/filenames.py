@@ -5,6 +5,9 @@ Created on Mon Jan 01 13:53:33 2024
 @author: Martín Araya
 """
 
+__version__ = "0.2.9"
+__release__ = 20250609
+
 from os.path import isfile, isdir
 
 __all__ = ['extension', 'Filepath', 'get_folder', 'get_file', 'get_name', 'get_extension']

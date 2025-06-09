@@ -5,6 +5,9 @@ Created on Mon Jan 01 13:53:33 2024
 @author: Martín Araya
 """
 
+__version__ = "0.2.8"
+__release__ = 20240510
+
 import numpy as np
 import pandas as pd
 import datetime as dt

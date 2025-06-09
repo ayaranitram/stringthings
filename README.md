@@ -12,7 +12,12 @@ a set of functions to work with strings:
     - the extension of the file
     - the name of the file
     - the directory containing the file
-    - the input fullpath
+    - the input fullpath  
+  - Handy functions to get the folder, the file name, or the extension from a full path:
+    - `get_folder` returns the folder containing the file,
+    - `get_file` returns the file name,
+    - `get_name` returns the name of the file without the extension,
+    - `get_extension` returns the extension of the file.
 - ## dates
   - **`is_date`** returns *True* if the input string represents a date.
   - **`format_date`** change the format of the date represented by the string, as requested by the user.
