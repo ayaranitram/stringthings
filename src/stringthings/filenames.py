@@ -4,15 +4,42 @@ Created on Mon Jan 01 13:53:33 2024
 
 @author: Martín Araya
 """
+
 from os.path import isfile, isdir
 
-__all__ = ['extension']
+__all__ = ['extension', 'Filepath', 'get_folder', 'get_file', 'get_name', 'get_extension']
+
+
+class Filepath(object):
+    slots = ['folder', 'name', 'extension', 'file_path']
+    def __init__(self, file_path: str):
+        _temp = extension(file_path)
+        self.file_path = _temp[3]
+        self.folder = _temp[2]
+        self.name = _temp[1]
+        self.extension = _temp[0]
+
+    def get_folder(self):
+        return self.folder
+
+    def get_file(self):
+        return f'{self.name}{self.extension}'
+
+    def get_name(self):
+        return self.name
+
+    def get_extension(self):
+        return self.extension
+
+    @property
+    def ext(self):
+        return self.extension
 
 
 def extension(file_path: str, backslash_to_slash=True, back_compatibility=False):
     """
     receives a string indicating a FileName.Extension or
-    Path/FileName.Extension and return a tuple containing
+    Path/FileName.Extension and returns a tuple containing
     [0] the .Extension of the file in filepath,
     [1] the name of the FileName without extension_,
     [2] the Directory containing the file,
@@ -50,3 +77,32 @@ def extension(file_path: str, backslash_to_slash=True, back_compatibility=False)
         return file_name_, extension_, path_, fullpath_
     else:
         return extension_, file_name_, path_, fullpath_
+
+def get_folder(file_path: str) -> str:
+    """
+    receives a string indicating a FileName.Extension or
+    Path/FileName.Extension and returns the folder where the file is located.
+    """
+    return extension(file_path)[2]
+
+def get_file(file_path: str) -> str:
+    """
+    receives a string indicating a FileName.Extension or
+    Path/FileName.Extension and returns the name of the file without extension.
+    """
+    full_path = extension(file_path)
+    return f'{full_path[1]}{full_path[0]}'
+
+def get_extension(file_path: str) -> str:
+    """
+    receives a string indicating a FileName.Extension or
+    Path/FileName.Extension and returns the file extension.
+    """
+    return extension(file_path)[0]
+
+def get_name(file_path: str) -> str:
+    """
+    receives a string indicating a FileName.Extension or
+    Path/FileName.Extension and returns the name of the file without extension.
+    """
+    return extension(file_path)[1]
