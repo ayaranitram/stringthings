@@ -1,3 +1,4 @@
 ﻿dist
 src/stringthings/__pycache__
 *.pyc
+build
