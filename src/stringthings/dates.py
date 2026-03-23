@@ -4,10 +4,8 @@ Created on Mon Jan 01 13:53:33 2024
 
 @author: Martín Araya
 """
-
-__version__ = "0.2.8"
-__release__ = 20240510
-
+from __future__ import annotations
+from typing import Union, Optional, List
 import numpy as np
 import pandas as pd
 import datetime as dt
@@ -18,9 +16,37 @@ __all__ = ['format_date', 'is_date']
 
 def is_date(date_str, format_in='', verbose=False, return_format=False):
     """
-    returns True if the string 'dateStr' is a valid date, otherwise returns False.
+    Check if a string or value represents a valid date.
+    
+    Validates date strings with automatic format detection or explicit format specification.
+    Supports various date formats and formats with multiple separators.
+    
+    :param date_str: Value to check (string, list, or datetime-like object)
+    :type date_str: str, list, or date-like
+    :param format_in: Expected input date format (e.g., 'DD-MM-YYYY'). If empty, auto-detects format.
+    :type format_in: str
+    :param verbose: Print detected format information
+    :type verbose: bool
+    :param return_format: Return detected format string instead of boolean validity
+    :type return_format: bool
+    :return: True if valid date (False if return_format=True), detected format string if return_format=True
+    :rtype: bool or str
+    
+    Examples:
+        >>> is_date('31-12-2023')
+        True
+        >>> is_date('not a date')
+        False
+        >>> is_date('2023-12-31')
+        True
+        >>> is_date('31/12/2023', return_format=True)  # detect format
+        'DD/MM/YYYY'
     """
-    if type(date_str) is str and len(date_str.strip()) == 0:
+    if isinstance(date_str, str) and len(date_str.strip()) == 0:
+        return False
+
+    if isinstance(date_str, str) and not any(c.isdigit() for c in date_str):
+        # early reject pure text strings without numbers
         return False
 
     if format_in != '':
@@ -29,7 +55,7 @@ def is_date(date_str, format_in='', verbose=False, return_format=False):
             if return_format:
                 return format_date(date_str, format_in=format_in, verbose=verbose, return_format=True)
             return True
-        except:
+        except (ValueError, UndefinedDateFormat):
             return False
 
     else:
@@ -38,7 +64,7 @@ def is_date(date_str, format_in='', verbose=False, return_format=False):
             if return_format:
                 return format_date(date_str, format_in='', verbose=verbose, return_format=True)
             return True
-        except:
+        except (ValueError, UndefinedDateFormat):
             pass
 
         formats = ['DD-MM-YYYY', 'DD-MMM-YYYY', 'YYYY-MM-DD', 'YYYY-MMM-DD', 'MM-DD-YYYY', 'MMM-DD-YYYY', 'YYYY-DD-MM',
@@ -52,7 +78,7 @@ def is_date(date_str, format_in='', verbose=False, return_format=False):
                     if return_format:
                         return f_in
                     return True
-                except:
+                except (ValueError, UndefinedDateFormat):
                     pass
 
         formats = ['YYYYMMDD', 'YYYYMMMDD']
@@ -62,30 +88,44 @@ def is_date(date_str, format_in='', verbose=False, return_format=False):
                 if return_format:
                     return f_in
                 return True
-            except:
+            except (ValueError, UndefinedDateFormat):
                 pass
     return False
 
 
-def format_date(dates, format_in='', format_out='', verbose=True, year_base_in=1900, return_format=False):
+def format_date(dates: Union[str, List, tuple, np.datetime64, pd.Series, np.ndarray, pd.Timestamp, dt.date, dt.datetime],
+                 format_in: str = '',
+                 format_out: str = '',
+                 verbose: bool = True,
+                 year_base_in: int = 1900,
+                 return_format: bool = False) -> Union[str, List]:
     """
-    `format_date` receives a string containing a date or a list of strings
-    containing dates and changes the date format to the format specified by
-    the user. By default, the out format will be 'DD-MMM-YYYY'.
-
-    The input and output format can be stated with the keywords formatIN
-    and formatOUT followed by a string containing the characters 'D', 'M'
-    and 'Y' to identify day, month and year and the characters '/', '-', ' ',
-    '\t' (tab) or '_' as separators.
-
-    If the keyword format_in is not entered, the program will try to infer
-    the date format from the provided data.
-
-    syntax examples:
-
-    stringformat.get_date('31/DEC/1984', format_in='DD/MMM/YYYY', format_out='MM-DD-YYYY')
-
-    verbose parameter set to True will print a message showing the input and output formats.
+    Parse and reformat dates with automatic format detection.
+    
+    Converts dates from one format to another. Supports automatic format detection,
+    multiple date types (strings, numpy, pandas), and various separators.
+    
+    :param dates: Date(s) to format (string, list, numpy array, pandas Series, datetime object, etc.)
+    :type dates: str, list, np.ndarray, pd.Series, np.datetime64, pd.Timestamp, datetime.date, or datetime.datetime
+    :param format_in: Input date format (e.g., 'DD-MM-YYYY'). Auto-detected if empty.
+    :type format_in: str
+    :param format_out: Output date format. Defaults to 'DD-MMM-YYYY'.
+    :type format_out: str
+    :param verbose: Print detected format and conversion information
+    :type verbose: bool
+    :param year_base_in: Base year for 2-digit years (default 1900)
+    :type year_base_in: int
+    :param return_format: Return detected input format instead of reformatted dates
+    :type return_format: bool
+    :return: Reformatted date(s) as string or list, or detected format string if return_format=True
+    :rtype: str or list
+    :raises UndefinedDateFormat: If date format cannot be determined
+    
+    Examples:
+        >>> format_date('31/12/2023', format_in='DD/MM/YYYY', format_out='YYYY-MM-DD')
+        '2023-12-31'
+        >>> format_date('2023-12-31')
+        '31-DEC-2023'
     """
 
     def np_date_only(numpy_date):
@@ -113,22 +153,22 @@ def format_date(dates, format_in='', format_out='', verbose=True, year_base_in=1
     # define if input is a list/tuple of dates or a single date
     sample = str(dates)
     output = list
-    if type(dates) is list or type(dates) is tuple:
+    if isinstance(dates, (list, tuple)):
         output = list
-        if type(dates[0]) is str:
+        if isinstance(dates[0], str):
             for i in range(len(dates)):
                 dates[i] = dates[i].strip()
             sample = dates[0].strip()
-        elif type(dates[0]) is np.datetime64:
+        elif isinstance(dates[0], np.datetime64):
             dates = np.array(dates)
-        elif type(dates[0]) is np.str_:
+        elif isinstance(dates[0], (np.str_, str)):
             dates = list(map(str, dates))
             sample = dates[0].strip()
 
-    if type(dates) is pd.Series:
+    if isinstance(dates, pd.Series):
         dates = dates.to_numpy()
 
-    if type(dates) is np.ndarray:
+    if isinstance(dates, np.ndarray):
         output = list
         sample = dates[0]
         if 'datetime64' in str(dates.dtype):
@@ -137,7 +177,7 @@ def format_date(dates, format_in='', format_out='', verbose=True, year_base_in=1
             format_in = 'YYYY-MM-DD'
             separator = '-'
 
-    if type(dates) is np.datetime64:
+    if isinstance(dates, np.datetime64):
         format_in = 'YYYY-MM-DD'
         dates = np.datetime_as_string(dates)
         dates = np_date_only(dates)
@@ -145,20 +185,20 @@ def format_date(dates, format_in='', format_out='', verbose=True, year_base_in=1
         output = str
         separator = '-'
 
-    if type(dates) is pd.Timestamp:  # pd._libs.tslibs.timestamps.Timestamp
+    if isinstance(dates, pd.Timestamp):  # pd._libs.tslibs.timestamps.Timestamp
         dates = dates.date()
 
-    if type(dates) is dt.date:
+    if isinstance(dates, dt.date):
         dates = str(dates)
         if format_in == '':
             format_in = 'YYYY-MM-DD'
 
-    if type(dates) is dt.datetime:
+    if isinstance(dates, dt.datetime):
         dates = str(dates).split()[0]
         if format_in == '':
             format_in = 'YYYY-MM-DD'
 
-    if type(dates) is str:
+    if isinstance(dates, str):
         sample = dates.strip(' "\'')
         dates = [dates]
         output = str
@@ -245,7 +285,7 @@ def format_date(dates, format_in='', format_out='', verbose=True, year_base_in=1
             for j in range(len(dates)):
                 try:
                     date_list[i][j] = int(date_list[i][j])
-                except:
+                except (ValueError, TypeError):
                     date_str[i] = True
                     break
             if not date_str[i]:

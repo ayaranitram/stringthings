@@ -4,69 +4,102 @@ Created on Mon Jan 01 13:53:33 2024
 
 @author: Martín Araya
 """
+from __future__ import annotations
+from typing import List, Union, Optional
 
-__version__ = "0.2.8"
-__release__ = 20240510
+__version__ = "0.2.9"
+__release__ = 20260305
 
 __all__ = ['expand', 'compress']
 
 
-def expand(keyword_values, default_value=0):
-    """
-    `expand` receives a list of values or a space-separated string containing
-    the values of the property keyword in the eclipse compressed format '3*0.257' and
-    returns the expanded '0.257 0.257 0.257' property as a space-separated string.
-
-    :param keyword_values: str or list
-    :param default_value: str, int or float
-    :return: str
-    """
-    if type(keyword_values) is list:
-        if list(set([type(each) for each in keyword_values]))[0] is list:
-            keyword_values = ' '.join(
-                [item
-                 for row in keyword_values
-                 for item in row]
-            )
+def _flatten_list(values):
+    """Flatten nested lists to a 1D list."""
+    flattened = []
+    for val in values:
+        if isinstance(val, list):
+            flattened.extend(_flatten_list(val))
         else:
-            keyword_values = list(map(str, keyword_values))
+            flattened.append(val)
+    return flattened
+
+
+def expand(keyword_values: Union[str, List], default_value: Union[str, int, float] = 0) -> str:
+    """
+    Expand a compressed string with repeated values in Eclipse format.
+    
+    Converts compressed notation like '3*0.257' to expanded form '0.257 0.257 0.257'.
+    
+    :param keyword_values: Compressed values (space-separated string or list)
+    :type keyword_values: str or list
+    :param default_value: Default value for bare '*' notation
+    :type default_value: str, int, or float
+    :return: Expanded values as space-separated string
+    :rtype: str
+    
+    Examples:
+        >>> expand('1*0.1 3*0.257 0.362')
+        '0.1 0.257 0.257 0.257 0.362'
+        >>> expand(['1*0.1', '3*0.257', '0.362'])
+        '0.1 0.257 0.257 0.257 0.362'
+    """
+    if isinstance(keyword_values, list):
+        keyword_values = _flatten_list(keyword_values)
+        keyword_values = ' '.join(map(str, keyword_values))
+    elif not isinstance(keyword_values, str):
+        raise TypeError('incorrect input format, string or list expected.')
 
     keyword_values = ' '.join(keyword_values.strip().split())
-    default_value = f'*{default_value} '
-    if '* ' in keyword_values:
-        keyword_values = keyword_values.replace('* ', default_value)
+    tokens = []
+    for token in keyword_values.split():
+        if token == '*':
+            tokens.append(str(default_value))
+            continue
 
-    keyword_values = ' '.join(
-        [' '.join([each.split('*')[1]] * int(each.split('*')[0]))
-         if '*' in each
-         else each
-         for each in keyword_values.split()
-         ]
-    )
-    return keyword_values
-
-
-def compress(keyword_values):
-    """
-    `compress` receives list of values or a space-separated string containing
-    the values of the property keyword and returns the compressed property
-    '0.114 3*0.257 0.362' (instead of '0.114 0.257 0.257 0.257 0.362') as a
-    space-separated string.
-
-    :param keyword_values: str or list
-    :return: str
-    """
-    if type(keyword_values) is str:
-        keyword_values = keyword_values.split()
-    elif type(keyword_values) is list:
-        if list(set([type(each) for each in keyword_values]))[0] is list:
-            keyword_values = ' '.join(
-                [item
-                 for row in keyword_values
-                 for item in row]
-            )
+        if '*' in token:
+            parts = token.split('*', 1)
+            if len(parts) != 2 or parts[0] == '':
+                # e.g., '*5' or invalid
+                raise ValueError(f'Invalid compressed token: {token}')
+            count_part, value_part = parts
+            if value_part == '':
+                value_part = str(default_value)
+            try:
+                count = int(count_part)
+            except ValueError:
+                raise ValueError(f'Invalid repeat count: {count_part}')
+            if count < 0:
+                raise ValueError(f'Negative repeat count: {count}')
+            tokens.extend([value_part] * count)
         else:
-            keyword_values = list(map(str, keyword_values))
+            tokens.append(token)
+
+    return ' '.join(tokens)
+
+
+def compress(keyword_values: Union[str, List]) -> str:
+    """
+    Compress a list of values using repeated value notation.
+    
+    Converts repeated values to compression notation, e.g., '0.257 0.257 0.257' to '3*0.257'.
+    
+    :param keyword_values: Values to compress (space-separated string or list)
+    :type keyword_values: str or list
+    :return: Compressed values as space-separated string
+    :rtype: str
+    :raises TypeError: If keyword_values is not a string or list
+    
+    Examples:
+        >>> compress('0.114 0.257 0.257 0.257 0.362')
+        '0.114 3*0.257 0.362'
+        >>> compress(['0.114', '0.257', '0.257', '0.257', '0.362'])
+        '0.114 3*0.257 0.362'
+    """
+    if isinstance(keyword_values, str):
+        keyword_values = keyword_values.split()
+    elif isinstance(keyword_values, list):
+        keyword_values = _flatten_list(keyword_values)
+        keyword_values = list(map(str, keyword_values))
     else:
         raise TypeError('incorrect input format, string or list expected.')
 
